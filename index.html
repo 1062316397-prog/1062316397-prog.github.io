@@ -501,7 +501,8 @@ filters.forEach(button=>button.addEventListener('click',()=>{
  highlight();
 }));
 $('#feature').onclick=()=>openFilm(films[0]);
-const viewer=$('#viewer'),video=$('video'),error=$('.error'),loading=$('.loading');
+let video=$('video');
+const viewer=$('#viewer'),error=$('.error'),loading=$('.loading');
 const position=$('#position',viewer);
 let currentIndex=0;
 function step(delta) {
@@ -522,6 +523,7 @@ function markLoading(){
  },450);
 }
 function release(){
+ discardPrepared();
  generation++;
  clearLoading();
  if(controller)controller.abort();
@@ -548,9 +550,114 @@ function start(token){
   if(e.name!=='NotAllowedError' && e.name!=='AbortError')failed(token);
  });
 }
+// Keep one paused native player at most. Reuse the element, so its buffered
+// samples and pending request survive the viewer's next play gesture.
+const emptyPlayer=video.cloneNode(false);
+const connection=navigator.connection;
+let standby=null, previewTimer, nextAttempted=false;
+const reduceData=matchMedia('(prefers-reduced-data: reduce)');
+function canPrepare(){
+ // Long round trips alone can produce a "3g" estimate even if throughput
+ // is adequate. Check throughput separately before opting out.
+ return !document.hidden && navigator.onLine!==false && !connection?.saveData &&
+   !['slow-2g','2g'].includes(connection?.effectiveType) &&
+   !(connection?.downlink>0 && connection.downlink<1) &&
+   !reduceData.matches;
+}
+function detachPrepared(){
+ const {element}=standby;
+ clearTimeout(standby.expire);
+ standby=null;
+ element.onerror=element.onprogress=element.onloadedmetadata=null;
+ return element;
+}
+function takePrepared(id){
+ if(!standby || standby.id!==id || standby.element.error)return null;
+ return detachPrepared();
+}
+function discardPrepared(){
+ clearTimeout(previewTimer);
+ if(!standby)return;
+ const element=detachPrepared();
+ element.removeAttribute('src');
+ element.load();
+}
+function prepare(id){
+ if(standby || !canPrepare())return;
+ const element=emptyPlayer.cloneNode(false);
+ const started=performance.now();
+ standby={id,element};
+ element.onerror=()=>{if(standby?.element===element)discardPrepared()};
+ // A slow connection may only buffer a fraction of a second with
+ // metadata. Give it a short head start, leaving fast cache hits alone.
+ const lead=()=>element.buffered.length?element.buffered.end(0):0;
+ element.preload='metadata';
+ element.onloadedmetadata=()=>{
+  if(standby?.element!==element || !canPrepare())return;
+  const target=connection?.effectiveType==='3g'||connection?.rtt>=300?10:7;
+  if(performance.now()-started<180 || lead()>=target)return;
+  const stopBoost=()=>{
+   if(standby?.element!==element)return;
+   clearTimeout(standby.expire);
+   element.preload='metadata';
+   element.onprogress=null;
+  };
+  // Limit the boost after the metadata arrives. A long wait for the first
+  // byte should not cancel the request just as the viewer is about to play.
+  standby.expire=setTimeout(stopBoost,6000);
+  element.onprogress=()=>{if(lead()>=target)stopBoost()};
+  element.preload='auto';
+ };
+ element.src=id+'.mp4';
+}
+function prepareFeature(){
+ clearTimeout(previewTimer);
+ previewTimer=setTimeout(()=>{
+  if(!generation && !viewer.open && $('#feature').getBoundingClientRect().bottom>0){
+   prepare(films[0].id);
+  }
+ },450);
+}
+if(document.readyState==='complete')prepareFeature();
+else window.addEventListener('load',prepareFeature,{once:true});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)discardPrepared();
+ else if(!generation)prepareFeature();
+});
+window.addEventListener('pagehide',discardPrepared);
+connection?.addEventListener?.('change',()=>{if(!canPrepare())discardPrepared()});
+function prepareNext(){
+ if(nextAttempted || !viewer.open || video.paused || video.seeking ||
+    video.currentTime<.5 || video.readyState<3 || !canPrepare())return;
+ const t=video.currentTime, buffered=video.buffered;
+ for(let i=0;i<buffered.length;i++){
+  if(buffered.start(i)<=t && buffered.end(i)>=Math.min(t+6,video.duration-.1)){
+   nextAttempted=true;
+   prepare(films[(currentIndex+1)%films.length].id);
+   return;
+  }
+ }
+}
+function bindPlayer(el){
+ el.addEventListener('timeupdate',()=>{if(el===video)prepareNext()});
+ el.addEventListener('waiting',()=>{
+  if(el!==video || !viewer.open)return;
+  if(standby)discardPrepared();
+  markLoading();
+ });
+ for(const event of ['canplay','playing','ended']){
+  el.addEventListener(event,()=>{if(el===video)clearLoading()});
+ }
+ el.addEventListener('error',()=>{
+  if(el===video && viewer.open && video.hasAttribute('src') && video.error)failed(generation);
+ });
+}
+bindPlayer(video);
 async function playSource(id,combined=false) {
+ const prepared=combined?null:takePrepared(id);
  release();
  const token=generation;
+ nextAttempted=false;
  controller=new AbortController();
  const signal=controller.signal, path=id+'.mp4';
  loading.textContent='正在加载视频…';
@@ -565,6 +672,16 @@ async function playSource(id,combined=false) {
    if(token!==generation)return;
    localUrl=URL.createObjectURL(blob);
    video.src=localUrl;
+  }else if(prepared){
+   prepared.dataset.project=id;
+   prepared.setAttribute('aria-label',video.getAttribute('aria-label'));
+   prepared.muted=video.muted;
+   if(prepared.volume!==video.volume)prepared.volume=video.volume;
+   prepared.defaultPlaybackRate=video.defaultPlaybackRate;
+   prepared.playbackRate=video.playbackRate;
+   video.replaceWith(prepared);
+   video=prepared;
+   bindPlayer(video);
   }else{
    video.src=path;
   }
@@ -573,9 +690,6 @@ async function playSource(id,combined=false) {
   if(e.name!=='AbortError')failed(token);
  }
 }
-video.addEventListener('waiting',markLoading);
-for(const event of ['canplay','playing','ended'])video.addEventListener(event,clearLoading);
-video.addEventListener('error',()=>{ if(viewer.open && video.hasAttribute('src') && video.error)failed(generation) });
 function openFilm(film) {
  const label='《'+film.name+'》第 '+film.episode+' 集';
  currentIndex=films.indexOf(film);
