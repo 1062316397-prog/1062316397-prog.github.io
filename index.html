@@ -554,7 +554,7 @@ function start(token){
 // samples and pending request survive the viewer's next play gesture.
 const emptyPlayer=video.cloneNode(false);
 const connection=navigator.connection;
-let standby=null, previewTimer, nextAttempted=false;
+let standby=null, previewTimer, nextAttempted=false, initialEnd=0;
 const reduceData=matchMedia('(prefers-reduced-data: reduce)');
 function canPrepare(){
  // Long round trips alone can produce a "3g" estimate even if throughput
@@ -627,15 +627,25 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',discardPrepared);
 connection?.addEventListener?.('change',()=>{if(!canPrepare())discardPrepared()});
 function prepareNext(){
- if(nextAttempted || !viewer.open || video.paused || video.seeking ||
-    video.currentTime<.5 || video.readyState<3 || !canPrepare())return;
+ if(!viewer.open || video.paused || video.seeking || video.currentTime<1)return;
  const t=video.currentTime, buffered=video.buffered;
  for(let i=0;i<buffered.length;i++){
-  if(buffered.start(i)<=t && buffered.end(i)>=Math.min(t+6,video.duration-.1)){
-   nextAttempted=true;
-   prepare(films[(currentIndex+1)%films.length].id);
+  const end=buffered.end(i);
+  if(buffered.start(i)>t || end<t)continue;
+  const complete=end>=video.duration-.1;
+  if(nextAttempted){
+   if(!complete && end-t<4 && standby?.element.networkState===HTMLMediaElement.NETWORK_LOADING){
+    discardPrepared();
+   }
    return;
   }
+  // The initial preview alone is not evidence the continuation has arrived.
+  // Let the active stream resume and keep a generous buffer before sharing it.
+  if((complete || (end>initialEnd+1 && end-t>=14)) && video.readyState>=3 && canPrepare()){
+   nextAttempted=true;
+   prepare(films[(currentIndex+1)%films.length].id);
+  }
+  return;
  }
 }
 function bindPlayer(el){
@@ -658,6 +668,7 @@ async function playSource(id,combined=false) {
  release();
  const token=generation;
  nextAttempted=false;
+ initialEnd=prepared?.buffered.length?prepared.buffered.end(0):0;
  controller=new AbortController();
  const signal=controller.signal, path=id+'.mp4';
  loading.textContent='正在加载视频…';
