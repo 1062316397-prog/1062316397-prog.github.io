@@ -123,9 +123,29 @@ footer{background:radial-gradient(ellipse at 0 100%,#241f18,transparent 60%),#12
 dialog{padding:0;max-width:none;max-height:92vh;max-height:92dvh;background:#151619;color:var(--ink);border:0;border-radius:18px;overscroll-behavior:contain;box-shadow:0 20px 100px #0008}
 dialog::backdrop{background:#030405de;backdrop-filter:blur(12px)}
 .close{position:absolute;top:15px;right:15px;z-index:4;background:#191b1ee6;border-radius:50%;border:1px solid #ffffff29;width:40px;height:40px}
-#viewer{overflow:hidden;width:min(95vw,51.75vh,560px);width:min(95vw,51.75dvh,560px);aspect-ratio:9/16;background:#000;border-radius:12px}
-#viewer.wide{width:min(95vw,163.5vh,1280px);width:min(95vw,163.5dvh,1280px);aspect-ratio:16/9}
+#viewer{--controls:66px;--available:92vh;--picture:calc(var(--available) - var(--controls));overflow:hidden;width:min(95vw,max(300px,calc(var(--picture) * .5625)),560px);border-radius:14px}
+@supports(height:1dvh){#viewer{--available:92dvh}}
+#viewer.wide{width:min(95vw,calc(var(--picture) * 16 / 9),1280px)}
+#viewer .screen{position:relative;width:100%;aspect-ratio:9/16;max-height:var(--picture);background:#000}
+#viewer.wide .screen{aspect-ratio:16/9}
 #viewer video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.playlist{height:var(--controls);display:flex;align-items:center;justify-content:center;gap:clamp(10px,3.2vw,22px);box-shadow:inset 0 1px #ffffff12}
+.playlist button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:24px;min-height:44px;padding:0 17px;font-size:.9375rem;font-weight:600;white-space:nowrap}
+.playlist button:focus-visible{outline-offset:2px}
+.playlist .i{width:17px;height:17px}
+#previous{background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff35}
+#previous .i{transform:rotate(180deg)}
+#position{font:500 .9rem/1.4 Arial,sans-serif;color:#c5c6cb;white-space:nowrap;min-width:3em;text-align:center;font-variant-numeric:tabular-nums}
+#next{background:var(--gold);color:#19130d}
+@media(hover:hover){
+ #previous:hover{background-color:#ffffff20}
+ #next:hover{background-color:#ffd598}
+}
+@media(max-width:390px),(max-height:620px){
+ #viewer{--controls:58px}
+ .playlist{gap:10px}
+ .playlist button{padding-inline:12px;font-size:.875rem}
+}
 #viewer .loading{top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap}
 #viewer .close{background:#101114a6;backdrop-filter:blur(6px)}
 #viewer .close:hover{background:#27292bd9}
@@ -301,6 +321,7 @@ h2 small{font-size:.75rem;letter-spacing:.12em}
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="lrs" viewBox="0 0 104 32"><path fill="currentColor" d="M9 1h9l-6 22h16l-2 8H0zM36 1h24q9 0 6.7 9l-1.1 4q-1 4.8-7.5 6.2l6.5 10.8H54l-8-14 1.1-3.7h9l1.5-5H43.5L37.2 31H28zM80 1h24l-2 7.3H80.5l-1 4h13q8.6 0 6.6 7l-1.4 5Q96 31 87 31H66l2.2-7.4H89l1.1-4.1H76q-8.2 0-6.2-7.5l1.4-5Q73 1 80 1"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5.5 4.1c0-1.3 1.3-2 2.5-1.3l13 7.9c1.1.65 1.1 1.95 0 2.6L8 21.2c-1.2.7-2.5 0-2.5-1.3z"/></symbol>
+<symbol id="skip-track" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3.5 5.1a1 1 0 0 1 1.55-.83l10.4 6.9a1 1 0 0 1 0 1.66l-10.4 6.9a1 1 0 0 1-1.55-.83z"/><path d="M19 5v14" stroke-width="2.6"/></symbol>
 <symbol id="phone" viewBox="0 0 24 24"><path d="M5 3h3l2 5-2.3 2.5c1.3 2.7 3.1 4.5 5.8 5.8L16 14l5 2v3c0 1.2-.9 2-2 2C10.3 21 3 13.7 3 5q0-2 2-2Z"/></symbol>
 <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2.5"/><path d="m3 6 9 7 9-7"/></symbol>
 <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></symbol>
@@ -333,7 +354,7 @@ h2 small{font-size:.75rem;letter-spacing:.12em}
           <div><dt>海外投放消耗</dt><dd>50<span>+</span><small>万美元</small></dd></div>
         </dl>
         <div class="cta">
-          <button class="pill main-button" id="feature"><svg class="i" aria-hidden="true"><use href="#play"/></svg>播放《状元机甲》第 1 集</button>
+          <button class="pill main-button" id="feature" aria-haspopup="dialog" aria-controls="viewer"><svg class="i" aria-hidden="true"><use href="#play"/></svg>播放作品集</button>
           <a class="pill outline" href="#contact"><svg class="i" aria-hidden="true"><use href="#mail"/></svg>联系我</a>
         </div>
       </div>
@@ -423,12 +444,19 @@ h2 small{font-size:.75rem;letter-spacing:.12em}
 </footer>
 <dialog id="viewer" aria-label="视频播放">
   <button class="close" aria-label="关闭视频" autofocus><svg class="i"><use href="#close"/></svg></button>
-  <video controls playsinline webkit-playsinline x5-playsinline controlslist="nodownload" preload="none" aria-label="完整剧集"></video>
-  <div class="loading" hidden role="status">正在加载视频…</div>
-  <div class="error" hidden role="alert">
-    <p></p>
-    <button type="button" id="retry">重新播放</button>
-    <button type="button" id="fallback">使用兼容模式播放</button>
+  <div class="screen">
+    <video controls playsinline webkit-playsinline x5-playsinline controlslist="nodownload" preload="none" aria-label="完整剧集"></video>
+    <div class="loading" hidden role="status">正在加载视频…</div>
+    <div class="error" hidden role="alert">
+      <p></p>
+      <button type="button" id="retry">重新播放</button>
+      <button type="button" id="fallback">使用兼容模式播放</button>
+    </div>
+  </div>
+  <div class="playlist" role="group" aria-label="切换作品">
+    <button type="button" id="previous"><svg class="i" aria-hidden="true"><use href="#skip-track"/></svg>上一部</button>
+    <span id="position" role="status" aria-atomic="true"></span>
+    <button type="button" id="next">下一部<svg class="i" aria-hidden="true"><use href="#skip-track"/></svg></button>
   </div>
 </dialog>
 <div role="status" class="notice" aria-live="polite"></div>
@@ -474,6 +502,13 @@ filters.forEach(button=>button.addEventListener('click',()=>{
 }));
 $('#feature').onclick=()=>openFilm(films[0]);
 const viewer=$('#viewer'),video=$('video'),error=$('.error'),loading=$('.loading');
+const position=$('#position',viewer);
+let currentIndex=0;
+function step(delta) {
+ openFilm(films[(currentIndex+delta+films.length)%films.length]);
+}
+$('#previous',viewer).onclick=()=>step(-1);
+$('#next',viewer).onclick=()=>step(1);
 let generation=0;
 let controller,localUrl,loadTimer;
 function clearLoading(){
@@ -543,6 +578,9 @@ for(const event of ['canplay','playing','ended'])video.addEventListener(event,cl
 video.addEventListener('error',()=>{ if(viewer.open && video.hasAttribute('src') && video.error)failed(generation) });
 function openFilm(film) {
  const label='《'+film.name+'》第 '+film.episode+' 集';
+ currentIndex=films.indexOf(film);
+ position.textContent=(currentIndex+1)+' / '+films.length;
+ position.setAttribute('aria-label','第 '+(currentIndex+1)+' 个视频，共 '+films.length+' 个，'+label);
  viewer.classList.toggle('wide',!!film.wide);
  viewer.setAttribute('aria-label','播放'+label);
  video.setAttribute('aria-label',label);
